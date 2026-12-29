@@ -40,6 +40,18 @@ public struct IslandLayout: Equatable, Sendable {
     public init(_ cutout: Cutout) { self.cutout = cutout }
 
     public static let bubbleSpacing: CGFloat = 6
+    /// Room for the shadow of a large island.
+    public static let shadow: CGFloat = 28
+
+    /// How far the island curves outwards where it meets the edge of the screen, as a real notch does.
+    public func flare(_ stage: Stage) -> CGFloat {
+        guard cutout.isReal else { return 0 }
+        switch stage {
+        case .idle: return 0
+        case .compact: return 6
+        case .expanded, .shortcuts: return 12
+        }
+    }
 
     /// Content of a large island starts below a real notch, because nothing can be seen behind it.
     public var topInset: CGFloat { cutout.isReal ? cutout.height : 0 }
@@ -55,9 +67,9 @@ public struct IslandLayout: Equatable, Sendable {
         case .compact(let activity, _):
             return CGSize(width: cutout.width + wing(activity) * 2, height: cutout.height)
         case .expanded(.music):
-            return CGSize(width: max(312, cutout.width + 80), height: topInset + 156)
+            return CGSize(width: max(340, cutout.width + 100), height: topInset + (cutout.isReal ? 162 : 172))
         case .expanded(.timer):
-            return CGSize(width: max(312, cutout.width + 80), height: topInset + 78)
+            return CGSize(width: max(320, cutout.width + 90), height: topInset + 78)
         case .shortcuts:
             return CGSize(width: max(224, cutout.width + 40), height: topInset + 60)
         }
@@ -66,7 +78,7 @@ public struct IslandLayout: Equatable, Sendable {
     public func cornerRadius(_ stage: Stage) -> CGFloat {
         switch stage {
         case .idle, .compact: return cutout.isReal ? 10 : cutout.height / 2
-        case .expanded(.music): return 36
+        case .expanded(.music): return 40
         case .expanded(.timer), .shortcuts: return cutout.isReal ? 28 : size(stage).height / 2
         }
     }
@@ -74,8 +86,15 @@ public struct IslandLayout: Equatable, Sendable {
     /// The window around the island. It stays centred, so a circle on one side needs room on both.
     public func window(_ stage: Stage) -> CGSize {
         var size = size(stage)
+        size.width += flare(stage) * 2
         if case .compact(_, .some) = stage { size.width += (Self.bubbleSpacing + cutout.height) * 2 }
         size.height += cutout.gap
+        switch stage {
+        case .idle, .compact: break
+        case .expanded, .shortcuts:
+            size.width += Self.shadow * 2
+            size.height += Self.shadow
+        }
         return size
     }
 

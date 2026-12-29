@@ -53,6 +53,16 @@ final class FakePlayer: @unchecked Sendable {
         #expect(await eventually { fake.scripts.contains { $0.contains("com.spotify.client") && $0.contains("playpause") } })
     }
 
+    @Test func followsAWebsite() async {
+        let line = { (more: String) in Data(#"{"type":"data","diff":false,"payload":{"title":"Web Song","artist":"A","bundleIdentifier":"com.google.Chrome.helper","parentApplicationBundleIdentifier":"com.google.Chrome","durationMicros":90000000\#(more)}}"#.utf8) }
+        island.music.read(line(#","playing":true"#))
+        #expect(island.stage == .compact(.music, second: nil) && island.music.app == "com.google.Chrome")
+        island.music.send(.playPause)
+        #expect(island.music.track?.isPlaying == false && fake.scripts.isEmpty)
+        island.music.read(Data(#"{"type":"data","diff":false,"payload":{}}"#.utf8))
+        #expect(island.stage == .idle)
+    }
+
     @Test func previewLeavesThePlayersAlone() async throws {
         island.preview(seconds: 0.3)
         #expect(island.stage == .expanded(.music))

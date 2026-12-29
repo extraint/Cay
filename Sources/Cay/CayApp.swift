@@ -30,6 +30,8 @@ import SwiftUI
         if UserDefaults.standard.string(forKey: "expanded") == "NO" { island.collapse() }
     }
 
+    func applicationWillTerminate(_ notification: Notification) { island.music.stop() }
+
     /// Opening Cay again is the way back to its settings, since it has no Dock icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showSettings()
@@ -77,9 +79,8 @@ struct SettingsView: View {
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
             Section("How to use it") {
-                Text("Play something in Spotify or Apple Music. Click the island to open it, and click anywhere else to close it.")
+                Text("Play something in any music app, or on a website like Spotify or YouTube. Click the island to open it, and click anywhere else to close it.")
                 Text("Swipe sideways on it with two fingers to hide it. Control-click it to start a timer or quit.")
-                Text("macOS will ask if Cay may control your music app. It needs that for the artwork and buttons.")
             }
         }
         .formStyle(.grouped)
@@ -97,7 +98,7 @@ private struct LookButton: View {
             VStack(spacing: 8) {
                 ZStack {
                     LinearGradient(colors: [Color(red: 0.98, green: 0.72, blue: 0.5), Color(red: 0.3, green: 0.45, blue: 0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Surface(look: look, shape: AnyShape(Capsule())).frame(width: 92, height: 30)
+                    Surface(look: look, shape: Capsule()).frame(width: 92, height: 30)
                         .environment(\.colorScheme, .dark)
                 }
                 .frame(height: 72)

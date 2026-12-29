@@ -32,7 +32,7 @@ jobs:
           for look in normal glass siri; do
             open /tmp/Cay.app --args -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot $look-compact
             /tmp/click 512 14; sleep 2; shot $look-open
-            /tmp/click 512 124; sleep 1; shot $look-after-pause
+            /tmp/click 512 142; sleep 1; shot $look-after-pause
             pkill -x Cay; sleep 1
           done
           for look in normal glass siri; do
@@ -41,6 +41,16 @@ jobs:
             open /tmp/Cay.app --args -pretendNotch YES -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot notch-$look-compact
             /tmp/click 512 16; sleep 2; shot notch-$look-open; pkill -x Cay; sleep 1
           done
+          # A web player like Spotify's, in Safari.
+          python3 Support/ci/player.py & sleep 2
+          open /tmp/Cay.app --args -look normal; open -a Safari http://localhost:8123/; sleep 12; /tmp/click 512 450; sleep 5; shot web-compact
+          A=/tmp/Cay.app/Contents; perl $A/Resources/mediaremote-adapter.pl $A/Frameworks/MediaRemoteAdapter.framework get --no-artwork || true
+          pgrep -fl mediaremote-adapter || echo "ADAPTER NOT RUNNING"
+          /tmp/click 512 14; sleep 2; shot web-open
+          /tmp/click 592 142; sleep 3; shot web-next
+          /tmp/click 512 142; sleep 3; shot web-paused
+          osascript -e 'quit app "Safari"' || pkill -x Safari; sleep 2; shot web-closed
+          pkill -x Cay; sleep 1; pgrep -fl mediaremote-adapter && echo "ADAPTER LEFT BEHIND" || true
           # Real clicks: close by clicking elsewhere, open the timer from its circle, then the shortcuts.
           open /tmp/Cay.app --args -look normal -preview 60 -timer 290; sleep 3
           /tmp/click 200 600; sleep 1; shot closed-by-click

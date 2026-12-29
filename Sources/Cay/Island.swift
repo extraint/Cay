@@ -163,7 +163,7 @@ enum Look: String, CaseIterable, Identifiable {
     }
 
     func openPlayer() {
-        guard let id = music.player?.bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
+        guard let id = music.app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
         NSWorkspace.shared.openApplication(at: url, configuration: .init())
         collapse()
     }

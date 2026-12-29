@@ -1,3 +1,4 @@
+import AppKit
 import CayCore
 import SwiftUI
 
@@ -7,40 +8,44 @@ struct IslandView: View {
     @Environment(Island.self) private var island
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+    @Namespace private var space
 
     init(resize: @escaping () -> Void = {}) { self.resize = resize }
 
     var body: some View {
         let stage = island.stage, layout = island.layout, size = layout.size(stage)
-        let shape = outline(layout.cornerRadius(stage))
+        let flare = layout.flare(stage), large = isLarge(stage)
+        let shape = IslandShape(radius: layout.cornerRadius(stage), flare: flare, isAttached: layout.cutout.isReal)
         ZStack(alignment: .top) {
             content(stage)
-                .padding(.top, isLarge(stage) ? layout.topInset : 0)
+                .padding(.top, large ? layout.topInset : 0)
                 .frame(width: size.width, height: size.height)
-                .id(stage)
-                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.94)))
+                .id(name(of: stage))
+                .transition(.blurReplace)
         }
-        .frame(width: size.width, height: size.height)
+        .frame(width: size.width + flare * 2, height: size.height)
         .clipShape(shape)
-        .background { Surface(look: island.look, shape: shape, isMoving: isMoving && !reduceMotion) }
+        .background { Glow(color: island.music.tint).opacity(stage == .expanded(.music) && island.look != .siri ? 1 : 0).clipShape(shape) }
+        .background { Surface(look: island.look, shape: shape, isMoving: isMoving && !reduceMotion, hasShadow: large) }
+        .overlay { if large { shape.stroke(.white.opacity(0.14), lineWidth: 1).clipShape(shape).allowsHitTesting(false) } }
         .contentShape(shape)
         .onTapGesture { if !island.isExpanded { island.expand() } }
         .overlay(alignment: .trailing) {
             if case .compact(_, let second?) = stage {
                 Bubble(activity: second)
                     .frame(width: layout.cutout.height, height: layout.cutout.height)
-                    .background { Surface(look: island.look, shape: AnyShape(Circle()), isMoving: isMoving && !reduceMotion) }
+                    .background { Surface(look: island.look, shape: Circle(), isMoving: isMoving && !reduceMotion) }
                     .contentShape(Circle())
                     .onTapGesture { island.expand(second) }
                     .offset(x: IslandLayout.bubbleSpacing + layout.cutout.height)
                     .transition(AnyTransition.scale.combined(with: .opacity))
             }
         }
-        .scaleEffect(isHovered && !isLarge(stage) && !layout.cutout.isReal && !reduceMotion ? 1.05 : 1, anchor: .top)
+        .scaleEffect(isHovered && !large && !layout.cutout.isReal && !reduceMotion ? 1.05 : 1, anchor: .top)
         .onHover { isHovered = $0 }
         .padding(.top, layout.cutout.gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.42, bounce: 0.22), value: stage)
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.26), value: stage)
         .animation(.spring(duration: 0.25), value: isHovered)
         .opacity(island.isVisible ? 1 : 0)
         .environment(\.colorScheme, .dark)
@@ -57,18 +62,17 @@ struct IslandView: View {
         }
     }
 
-    /// Hangs from the edge of the screen on Macs with a notch, floats on the others.
-    private func outline(_ radius: CGFloat) -> AnyShape {
-        island.cutout.isReal ? AnyShape(UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous))
-                             : AnyShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    /// A second activity coming or going doesn't replace the first one's content.
+    private func name(of stage: Stage) -> String {
+        if case .compact(let activity, _) = stage { "compact \(activity)" } else { "\(stage)" }
     }
 
     @ViewBuilder private func content(_ stage: Stage) -> some View {
         switch stage {
         case .idle: Color.clear.accessibilityElement().accessibilityLabel("Dynamic Island").accessibilityAddTraits(.isButton)
-        case .compact(.music, _): CompactMusic()
+        case .compact(.music, _): CompactMusic(space: space)
         case .compact(.timer, _): CompactTimer()
-        case .expanded(.music): ExpandedMusic()
+        case .expanded(.music): ExpandedMusic(space: space)
         case .expanded(.timer): ExpandedTimer()
         case .shortcuts: Shortcuts()
         }
@@ -93,6 +97,27 @@ struct Cover: View {
         .aspectRatio(1, contentMode: .fit)
         .clipShape(.rect(cornerRadius: radius, style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+/// Shows where the music comes from: Spotify, Safari, …
+private struct AppBadge: View {
+    let app: String?
+
+    var body: some View {
+        if let app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 22, height: 22)
+                .shadow(color: .black.opacity(0.5), radius: 2).accessibilityHidden(true)
+        }
+    }
+}
+
+/// The cover's colour, shining softly from its corner.
+private struct Glow: View {
+    let color: Color
+
+    var body: some View {
+        RadialGradient(colors: [color.opacity(0.34), color.opacity(0.1), .clear], center: UnitPoint(x: 0.12, y: 0.25), startRadius: 0, endRadius: 260)
     }
 }
 
@@ -121,14 +146,16 @@ struct SoundBars: View {
 }
 
 private struct CompactMusic: View {
+    let space: Namespace.ID
     @Environment(Island.self) private var island
 
     var body: some View {
         let height = island.cutout.height, music = island.music
         HStack {
-            Cover(radius: 5).frame(width: height - 10, height: height - 10).padding(.leading, island.cutout.isReal ? 8 : 6)
+            Cover(radius: 6).matchedGeometryEffect(id: "cover", in: space).frame(width: height - 10, height: height - 10).padding(.leading, island.cutout.isReal ? 8 : 6)
             Spacer()
-            SoundBars(isPlaying: music.track?.isPlaying == true, color: music.tint, height: height * 0.46).padding(.trailing, 9)
+            SoundBars(isPlaying: music.track?.isPlaying == true, color: music.tint, height: height * 0.46)
+                .matchedGeometryEffect(id: "bars", in: space).padding(.trailing, 9)
         }
         .frame(maxHeight: .infinity)
         .accessibilityElement()
@@ -138,27 +165,34 @@ private struct CompactMusic: View {
 }
 
 private struct ExpandedMusic: View {
+    let space: Namespace.ID
     @Environment(Island.self) private var island
     @State private var dragged: Double?
 
+    init(space: Namespace.ID) { self.space = space }
+
     var body: some View {
         let music = island.music, track = music.track
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Button { island.openPlayer() } label: {
-                HStack(spacing: 12) {
-                    Cover(radius: 9).frame(width: 46, height: 46)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(track?.title ?? "").font(.system(size: 14, weight: .semibold))
+                HStack(spacing: 14) {
+                    Cover(radius: 12).matchedGeometryEffect(id: "cover", in: space).frame(width: 56, height: 56)
+                        .overlay(alignment: .bottomTrailing) { AppBadge(app: music.app).offset(x: 6, y: 5) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(track?.title ?? "").font(.system(size: 16, weight: .semibold))
                         Text(track?.artist ?? "").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
                     }
                     .lineLimit(1)
+                    .id(track?.title)
+                    .transition(.blurReplace)
                     Spacer(minLength: 8)
-                    SoundBars(isPlaying: track?.isPlaying == true, color: music.tint, height: 16)
+                    SoundBars(isPlaying: track?.isPlaying == true, color: music.tint, height: 20)
+                        .matchedGeometryEffect(id: "bars", in: space)
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens \(music.player?.name ?? "the player")")
+            .accessibilityHint("Opens \(music.appName ?? "the player")")
 
             if music.isBlocked {
                 Button("Allow Cay to control \(music.player?.name ?? "your player")…") {
@@ -177,28 +211,37 @@ private struct ExpandedMusic: View {
                     }
                     .font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.6))
                 }
-                HStack(spacing: 44) {
-                    PlayerButton(symbol: "backward.fill", label: "Previous", size: 19) { music.send(.previous) }
-                    PlayerButton(symbol: track?.isPlaying == true ? "pause.fill" : "play.fill", label: track?.isPlaying == true ? "Pause" : "Play", size: 27) {
+                HStack(spacing: 28) {
+                    PlayerButton(symbol: "backward.fill", label: "Previous", size: 20) { music.send(.previous) }
+                    PlayerButton(symbol: track?.isPlaying == true ? "pause.fill" : "play.fill", label: track?.isPlaying == true ? "Pause" : "Play", size: 30) {
                         music.send(.playPause)
                     }
-                    PlayerButton(symbol: "forward.fill", label: "Next", size: 19) { music.send(.next) }
+                    PlayerButton(symbol: "forward.fill", label: "Next", size: 20) { music.send(.next) }
                 }
             }
         }
-        .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 10)
+        .padding(.horizontal, 20).padding(.top, island.cutout.isReal ? 8 : 18).padding(.bottom, 12)
+        .animation(.smooth(duration: 0.35), value: track?.title)
     }
 }
 
 private struct PlayerButton: View {
     let symbol: String, label: String, size: CGFloat
     let action: () -> Void
+    @State private var isHovered = false
+
+    init(symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) {
+        (self.symbol, self.label, self.size, self.action) = (symbol, label, size, action)
+    }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size)).contentTransition(.symbolEffect(.replace))
-                .frame(width: 44, height: 36).contentShape(.rect)
+                .frame(width: 52, height: 40)
+                .background(.white.opacity(isHovered ? 0.12 : 0), in: .capsule).contentShape(.capsule)
         }
+        .onHover { isHovered = $0 }
+        .animation(.easeOut(duration: 0.15), value: isHovered)
         .buttonStyle(PressStyle()).accessibilityLabel(label)
     }
 }
@@ -220,7 +263,7 @@ private struct ProgressLine: View {
             let height: CGFloat = dragged == nil ? 6 : 10
             Capsule().fill(.white.opacity(0.18))
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(.white.opacity(dragged == nil ? 0.6 : 1)).frame(width: space.size.width * min(1, max(0, fraction)))
+                    Rectangle().fill(.white.opacity(dragged == nil ? 0.85 : 1)).frame(width: space.size.width * min(1, max(0, fraction)))
                 }
                 .clipShape(.capsule)
                 .frame(height: height)

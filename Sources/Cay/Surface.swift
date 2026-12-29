@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// What the island is made of.
-struct Surface: View {
+struct Surface<Outline: Shape>: View {
     let look: Look
-    let shape: AnyShape
+    let shape: Outline
     var isMoving = false
+    var hasShadow = false
 
     var body: some View {
         switch look {
         case .normal:
-            shape.fill(.black).overlay { shape.stroke(.white.opacity(0.1), lineWidth: 1) }.clipShape(shape)
+            shape.fill(.black).shadow(color: .black.opacity(hasShadow ? 0.4 : 0), radius: 11, y: 5)
         case .glass:
             // Regular glass turns solid grey in a window that is never active. The black keeps white text readable.
             Color.clear.glassEffect(.clear, in: shape).overlay { shape.fill(.black.opacity(0.4)).allowsHitTesting(false) }
@@ -28,6 +29,33 @@ struct Surface: View {
     }
 }
 
+/// A rounded rectangle, or with a flare the shape of a notch. Changes smoothly from one size to the next.
+struct IslandShape: Shape {
+    var radius: CGFloat
+    var flare: CGFloat
+    var isAttached: Bool
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(radius, flare) }
+        set { (radius, flare) = (newValue.first, newValue.second) }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard isAttached else { return Path(roundedRect: rect, cornerRadius: min(radius, rect.height / 2), style: .continuous) }
+        let flare = max(0, flare), left = rect.minX + flare, right = rect.maxX - flare
+        var path = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
+            .path(in: CGRect(x: left, y: rect.minY, width: right - left, height: rect.height))
+        guard flare > 0 else { return path }
+        for (edge, outside) in [(left, rect.minX), (right, rect.maxX)] {
+            path.move(to: CGPoint(x: outside, y: rect.minY))
+            path.addQuadCurve(to: CGPoint(x: edge, y: rect.minY + flare), control: CGPoint(x: edge, y: rect.minY))
+            path.addLine(to: CGPoint(x: edge, y: rect.minY))
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
 /// Siri's band of light: white in the middle, warm above and blue below, brightest where it drifts to.
 struct Spectrum: View {
     var isMoving: Bool
@@ -36,7 +64,7 @@ struct Spectrum: View {
         TimelineView(.animation(minimumInterval: 1 / 24, paused: !isMoving)) { time in
             let now = isMoving ? time.date.timeIntervalSinceReferenceDate : 0
             Canvas { context, size in
-                let unit = min(12, size.height * 0.16)
+                let unit = min(8, size.height * 0.16)
                 let bands: [(Color, CGFloat, CGFloat, Double)] = [
                     (Color(red: 1, green: 0.32, blue: 0.12), -1.15, 1.0, 0.75), (Color(red: 1, green: 0.72, blue: 0.25), -0.6, 0.7, 0.85),
                     (Color(red: 0.25, green: 0.8, blue: 1), 0.55, 0.8, 0.8), (Color(red: 0.2, green: 0.35, blue: 1), 1.25, 1.3, 0.8),

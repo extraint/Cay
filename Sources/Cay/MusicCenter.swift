@@ -3,10 +3,13 @@ import CayCore
 import Observation
 import SwiftUI
 
-/// Follows Spotify and Apple Music.
+/// Follows whatever is playing, in an app or on a website. If macOS stops allowing that, it still follows Spotify and Apple Music.
 @MainActor @Observable final class MusicCenter {
     private(set) var track: Track?
+    /// Set when the player is controlled with AppleScript.
     private(set) var player: Player?
+    /// The app the music comes from.
+    private(set) var app: String?
     private(set) var artwork: NSImage?
     private(set) var tint = Color.white
     /// macOS asks once whether Cay may control the player. True after a "no".
@@ -15,13 +18,56 @@ import SwiftUI
     private(set) var measured = Date()
 
     @ObservationIgnored private let run: @Sendable (String) async throws -> String
+    @ObservationIgnored private let adapter = Adapter()
+    @ObservationIgnored private var feed = NowPlayingFeed()
+    @ObservationIgnored private var hasNews = false
+    @ObservationIgnored private var restarts = 0
     @ObservationIgnored private let bridge = NotificationBridge()
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var expiry: Task<Void, Never>?
 
     init(run: @escaping @Sendable (String) async throws -> String = Script.run) { self.run = run }
 
+    var appName: String? {
+        app.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }?.deletingPathExtension().lastPathComponent
+    }
+
     func start() {
+        let isListening = adapter.listen { [weak self] in self?.read($0) } onEnd: { [weak self] in
+            guard let self else { return }
+            // It may have been closed by accident. If it never worked, or keeps stopping, do without.
+            restarts += 1
+            guard hasNews, restarts < 5 else { return followPlayers() }
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                self.start()
+            }
+        }
+        if !isListening { followPlayers() }
+    }
+
+    func stop() { adapter.stop() }
+
+    func read(_ line: Data) {
+        guard feed.read(line) else { return }
+        hasNews = true
+        guard let item = feed.item else {
+            if app != nil { clear() }
+            return
+        }
+        // A paused song that was cleared after a while stays away until it plays.
+        if track == nil, !item.track.isPlaying { return }
+        show(item.track, from: nil, app: item.app)
+        measured = min(Date(), item.measured)
+        if let data = item.artwork, data != artworkData, let image = NSImage(data: data) {
+            setArtwork(image)
+            artworkData = data
+        }
+    }
+
+    @ObservationIgnored private var artworkData: Data?
+
+    private func followPlayers() {
         for player in Player.allCases {
             bridge.listen(player.notification) { [weak self] info in self?.announce(player, info) }
         }
@@ -85,13 +131,14 @@ import SwiftUI
     }
 
     func send(_ command: Player.Command) {
-        guard let player else { return }
+        guard app != nil else { return }
         // Shown at once, then corrected by the player's own announcement.
         switch command {
         case .playPause: freeze(); track?.isPlaying.toggle()
         case .seek(let seconds): track?.position = seconds; measured = Date()
         case .next, .previous: break
         }
+        guard let player else { return adapter.send(command.adapterArguments) }
         let script = player.script(command)
         Task {
             do { _ = try await run(script) } catch Script.Failure.notAllowed { isBlocked = true } catch {}
@@ -100,8 +147,9 @@ import SwiftUI
     }
 
     /// Without a player it is only a sample, and nothing gets controlled.
-    func show(_ new: Track, from player: Player?) {
-        if !new.isSameSong(as: track) { artwork = nil; tint = .white }
+    func show(_ new: Track, from player: Player?, app: String? = nil) {
+        if !new.isSameSong(as: track) { artwork = nil; artworkData = nil; tint = .white }
+        self.app = app ?? player?.bundleID
         track = new
         self.player = player
         measured = Date()
@@ -125,7 +173,9 @@ import SwiftUI
         expiry?.cancel()
         track = nil
         player = nil
+        app = nil
         artwork = nil
+        artworkData = nil
     }
 
     private func freeze() {

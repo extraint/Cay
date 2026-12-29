@@ -2,7 +2,7 @@
 
 A free Dynamic Island for any Mac with macOS 27, with or without a notch. It copies what Apple's island on the new MacBook Pro does, and no more.
 
-- **Now Playing** from Spotify and Apple Music: artwork, progress, pause and skip
+- **Now Playing** from any app or website, such as Spotify, Apple Music and YouTube: artwork, progress, pause and skip
 - **Timers**, next to the music when both are running
 - **Search and Siri** when nothing is happening
 - **Three looks**: Normal (black), Liquid Glass and Siri
@@ -19,6 +19,10 @@ launch. Go to System Settings › Privacy & Security and click **Open Anyway**.
 macOS 27.3 also shows music and timers in the menu bar. To avoid seeing them twice, turn them off in
 System Settings › Menu Bar › Live Activities.
 
+## Credits
+
+Cay sees what is playing with [mediaremote-adapter](https://github.com/ungive/mediaremote-adapter) by Jonas van den Berg (BSD 3-Clause).
+
 ## Build
 
 Needs Xcode 27. `./build.sh run` builds and opens the app, `./build.sh dmg` makes the installer, `swift test` runs the tests.
@@ -27,4 +31,5 @@ Needs Xcode 27. `./build.sh run` builds and opens the app, `./build.sh dmg` make
 | --- | --- |
 | `Sources/CayCore` | Sizes, countdown, talking to the players. No Apple frameworks, so its tests run anywhere |
 | `Sources/Cay` | The app |
+| `ThirdParty` | The now-playing helper |
 | `Support` | Icon, colours, Info.plist |
