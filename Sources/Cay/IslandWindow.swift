@@ -14,12 +14,13 @@ import SwiftUI
     init(_ island: Island, openSettings: @escaping () -> Void) {
         self.island = island
         panel = Panel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
         hosting = IslandHost(rootView: AnyView(EmptyView()))
         hosting.island = island
         hosting.openSettings = openSettings
         hosting.sizingOptions = []
         hosting.safeAreaRegions = []
-        hosting.rootView = AnyView(IslandView().environment(island).onChange(of: WindowState(island)) { [weak self] in self?.update() })
+        hosting.rootView = AnyView(IslandView { [weak self] in self?.update() }.environment(island))
 
         panel.isFloatingPanel = true
         panel.level = .mainMenu + 3
@@ -39,6 +40,14 @@ import SwiftUI
             MainActor.assumeIsolated { island?.collapse() }
         }) { monitors.append(outside) }
         measure()
+    }
+
+    var frame: CGRect { panel.frame }
+
+    func close() {
+        shrink?.cancel()
+        monitors.forEach(NSEvent.removeMonitor)
+        panel.close()
     }
 
     private var screen: NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first }
@@ -78,7 +87,7 @@ import SwiftUI
 }
 
 /// What the window's size depends on.
-private struct WindowState: Equatable {
+struct WindowState: Equatable {
     let stage: Stage
     let isVisible: Bool
     @MainActor init(_ island: Island) {

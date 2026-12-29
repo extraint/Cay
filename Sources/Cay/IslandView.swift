@@ -2,6 +2,8 @@ import CayCore
 import SwiftUI
 
 struct IslandView: View {
+    /// Called when the window has to change size.
+    var resize: () -> Void = {}
     @Environment(Island.self) private var island
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
@@ -41,6 +43,7 @@ struct IslandView: View {
         .opacity(island.isVisible ? 1 : 0)
         .environment(\.colorScheme, .dark)
         .foregroundStyle(.white)
+        .onChange(of: WindowState(island)) { resize() }
     }
 
     private var isMoving: Bool { island.isRinging || island.music.track?.isPlaying == true || island.stage == .shortcuts }

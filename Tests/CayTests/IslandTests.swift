@@ -119,6 +119,16 @@ final class FakePlayer: @unchecked Sendable {
         island.stopTimer()
     }
 
+    @Test func windowFollowsTheIsland() async throws {
+        let window = IslandWindow(island) {}
+        #expect(await eventually { window.frame.width == island.layout.window(.idle).width })
+        island.expand()
+        #expect(await eventually { window.frame.size == island.layout.window(.shortcuts) })
+        island.collapse()
+        #expect(await eventually { window.frame.size == island.layout.window(.idle) })
+        window.close()
+    }
+
     @Test func musicScriptsAreValid() throws {
         // Compiles against the real Music app without running anything.
         for script in [Player.music.statusScript, Player.musicArtworkScript, Player.music.script(.playPause), Player.music.script(.next),
