@@ -7,14 +7,15 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
       - run: ./build.sh dmg
       - uses: actions/upload-artifact@v4
         with:
           name: Cay
           path: build/Cay.dmg
           if-no-files-found: error
+      - run: swift test
       - name: Open the app from the DMG and take screenshots
+        if: ${{ !cancelled() }}
         run: |
           mkdir -p shots
           hdiutil attach build/Cay.dmg -nobrowse -mountpoint /tmp/dmg

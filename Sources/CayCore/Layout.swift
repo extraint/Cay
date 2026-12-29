@@ -35,7 +35,7 @@ public enum Stage: Hashable, Sendable {
     case shortcuts
 }
 
-public struct Layout: Equatable, Sendable {
+public struct IslandLayout: Equatable, Sendable {
     public let cutout: Cutout
     public init(_ cutout: Cutout) { self.cutout = cutout }
 

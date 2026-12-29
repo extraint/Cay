@@ -39,7 +39,7 @@ enum Look: String, CaseIterable, Identifiable {
         showsWhenIdle = defaults.object(forKey: "showsWhenIdle") as? Bool ?? true
     }
 
-    var layout: Layout { Layout(cutout) }
+    var layout: IslandLayout { IslandLayout(cutout) }
 
     var activities: [Activity] {
         var result: [Activity] = []

@@ -23,7 +23,7 @@ import SwiftUI
         hosting.rootView = AnyView(IslandView { [weak self] in self?.update() }.environment(island))
 
         panel.isFloatingPanel = true
-        panel.level = .mainMenu + 3
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
@@ -46,7 +46,7 @@ import SwiftUI
 
     func close() {
         shrink?.cancel()
-        monitors.forEach(NSEvent.removeMonitor)
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
         panel.close()
     }
 

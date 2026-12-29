@@ -3,8 +3,8 @@ import Foundation
 import Testing
 
 @Suite struct LayoutTests {
-    let notch = Layout(Cutout(width: 185, height: 32, isReal: true))
-    let floating = Layout(.floating(menuBar: 30))
+    let notch = IslandLayout(Cutout(width: 185, height: 32, isReal: true))
+    let floating = IslandLayout(.floating(menuBar: 30))
     let stages: [Stage] = [.idle, .compact(.music, second: nil), .compact(.music, second: .timer), .compact(.timer, second: .music),
                            .expanded(.music), .expanded(.timer), .shortcuts]
 

@@ -3,10 +3,12 @@ import SwiftUI
 
 struct IslandView: View {
     /// Called when the window has to change size.
-    var resize: () -> Void = {}
+    private let resize: () -> Void
     @Environment(Island.self) private var island
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
+
+    init(resize: @escaping () -> Void = {}) { self.resize = resize }
 
     var body: some View {
         let stage = island.stage, layout = island.layout, size = layout.size(stage)
@@ -16,7 +18,7 @@ struct IslandView: View {
                 .padding(.top, isLarge(stage) ? layout.topInset : 0)
                 .frame(width: size.width, height: size.height)
                 .id(stage)
-                .transition(.opacity.combined(with: .scale(0.94)))
+                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.94)))
         }
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
@@ -30,8 +32,8 @@ struct IslandView: View {
                     .background { Surface(look: island.look, shape: AnyShape(Circle()), isMoving: isMoving && !reduceMotion) }
                     .contentShape(Circle())
                     .onTapGesture { island.expand(second) }
-                    .offset(x: Layout.bubbleSpacing + layout.cutout.height)
-                    .transition(.scale.combined(with: .opacity))
+                    .offset(x: IslandLayout.bubbleSpacing + layout.cutout.height)
+                    .transition(AnyTransition.scale.combined(with: .opacity))
             }
         }
         .scaleEffect(isHovered && !isLarge(stage) && !layout.cutout.isReal && !reduceMotion ? 1.05 : 1, anchor: .top)
