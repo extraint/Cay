@@ -67,6 +67,7 @@ final class FakePlayer: @unchecked Sendable {
         island.preview(seconds: 0.3)
         #expect(island.stage == .expanded(.music))
         island.music.send(.playPause)
+        #expect(island.music.track?.isPlaying == false)
         #expect(await eventually { island.stage == .idle })
         #expect(fake.scripts.isEmpty)
     }

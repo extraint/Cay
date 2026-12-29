@@ -14,7 +14,8 @@ struct IslandView: View {
 
     var body: some View {
         let stage = island.stage, layout = island.layout, size = layout.size(stage)
-        let flare = layout.flare(stage), large = isLarge(stage)
+        // Glass cut to the flared shape doesn't take clicks.
+        let flare = island.look == .normal ? layout.flare(stage) : 0, large = isLarge(stage)
         let shape = IslandShape(radius: layout.cornerRadius(stage), flare: flare, isAttached: layout.cutout.isReal)
         ZStack(alignment: .top) {
             content(stage)

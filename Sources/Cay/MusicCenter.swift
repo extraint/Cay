@@ -131,13 +131,14 @@ import SwiftUI
     }
 
     func send(_ command: Player.Command) {
-        guard app != nil else { return }
         // Shown at once, then corrected by the player's own announcement.
         switch command {
         case .playPause: freeze(); track?.isPlaying.toggle()
         case .seek(let seconds): track?.position = seconds; measured = Date()
         case .next, .previous: break
         }
+        // The sample song has no app.
+        guard app != nil else { return }
         guard let player else { return adapter.send(command.adapterArguments) }
         let script = player.script(command)
         Task {
