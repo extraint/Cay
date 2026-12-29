@@ -22,6 +22,9 @@ jobs:
           cp -R /tmp/dmg/Cay.app /tmp/Cay.app
           hdiutil detach /tmp/dmg
           swiftc -o /tmp/click Support/ci/click.swift
+          # The test Mac has transparency turned down, which hides what the glass looks like.
+          defaults write com.apple.universalaccess reduceTransparency -bool false || sudo defaults write "$HOME/Library/Preferences/com.apple.universalaccess" reduceTransparency -bool false || true
+          killall cfprefsd universalaccessd Dock SystemUIServer || true; sleep 3
           swift Support/ci/wallpaper.swift; sleep 2
           sips -s format png /tmp/Cay.app/Contents/Resources/Cay.icns --out shots/icon.png || true
           shot() { screencapture -x "shots/$1.png" || true; pgrep -x Cay >/dev/null || { cat ~/Library/Logs/DiagnosticReports/Cay* 2>/dev/null | head -80; exit 1; }; }
