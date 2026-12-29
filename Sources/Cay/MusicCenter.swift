@@ -99,7 +99,8 @@ import SwiftUI
         }
     }
 
-    func show(_ new: Track, from player: Player) {
+    /// Without a player it is only a sample, and nothing gets controlled.
+    func show(_ new: Track, from player: Player?) {
         if !new.isSameSong(as: track) { artwork = nil; tint = .white }
         track = new
         self.player = player
@@ -128,8 +129,10 @@ import SwiftUI
     }
 
     private func freeze() {
-        track?.position = position(at: Date())
-        measured = Date()
+        // Worked out first: reading the track while changing it crashes.
+        let now = Date(), position = position(at: now)
+        track?.position = position
+        measured = now
     }
 }
 

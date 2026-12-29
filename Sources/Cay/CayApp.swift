@@ -42,6 +42,7 @@ import SwiftUI
             new.title = "Cay"
             new.styleMask = [.titled, .closable]
             new.isReleasedWhenClosed = false
+            new.layoutIfNeeded()
             new.center()
             settings = new
         }

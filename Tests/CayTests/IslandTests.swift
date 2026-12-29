@@ -53,6 +53,14 @@ final class FakePlayer: @unchecked Sendable {
         #expect(await eventually { fake.scripts.contains { $0.contains("com.spotify.client") && $0.contains("playpause") } })
     }
 
+    @Test func previewLeavesThePlayersAlone() async throws {
+        island.preview(seconds: 0.3)
+        #expect(island.stage == .expanded(.music))
+        island.music.send(.playPause)
+        #expect(await eventually { island.stage == .idle })
+        #expect(fake.scripts.isEmpty)
+    }
+
     @Test func aPausedPlayerDoesNotInterrupt() {
         island.music.announce(.spotify, playing)
         island.music.announce(.music, ["Player State": "Paused", "Name": "Other"])

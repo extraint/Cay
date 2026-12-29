@@ -11,8 +11,8 @@ struct Surface: View {
         case .normal:
             shape.fill(.black).overlay { shape.stroke(.white.opacity(0.1), lineWidth: 1) }.clipShape(shape)
         case .glass:
-            // A little black in the glass keeps white text readable on a white window.
-            Color.clear.glassEffect(.regular.tint(.black.opacity(0.35)), in: shape)
+            // Regular glass turns solid grey in a window that is never active. The black keeps white text readable.
+            Color.clear.glassEffect(.clear, in: shape).overlay { shape.fill(.black.opacity(0.4)).allowsHitTesting(false) }
         case .siri:
             Color.clear.glassEffect(.clear, in: shape)
                 .overlay {

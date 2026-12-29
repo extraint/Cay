@@ -143,7 +143,7 @@ enum Look: String, CaseIterable, Identifiable {
     func preview(seconds: Double = 6) {
         guard music.track == nil || previewing != nil else { return expand(.music) }
         previewing?.cancel()
-        music.show(Track(title: "Low Tide", artist: "Cay", length: 214, position: 84), from: .music)
+        music.show(Track(title: "Low Tide", artist: "Cay", length: 214, position: 84), from: nil)
         music.setArtwork(Self.sampleCover)
         expand(.music)
         previewing = Task {
@@ -169,7 +169,26 @@ enum Look: String, CaseIterable, Identifiable {
     }
 
     func openSiri() { openSystemApp("/System/Applications/Siri.app") }
-    func openSpotlight() { openSystemApp("/System/Library/CoreServices/Spotlight.app") }
+
+    /// Spotlight can't be opened like an app, so this presses its shortcut. macOS asks for permission the first time.
+    func openSpotlight() {
+        collapse()
+        guard CGPreflightPostEventAccess() else {
+            CGRequestPostEventAccess()
+            return
+        }
+        // The shortcut as set in System Settings: a character, a key and its modifiers. ⌘Space if it was never changed.
+        let all = UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys")
+        let value = (all?["64"] as? [String: Any])?["value"] as? [String: Any]
+        let saved = value?["parameters"] as? [NSNumber] ?? []
+        let key = saved.count == 3 ? CGKeyCode(truncatingIfNeeded: saved[1].intValue) : 49
+        let flags = saved.count == 3 ? CGEventFlags(rawValue: saved[2].uint64Value) : .maskCommand
+        for isDown in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: isDown)
+            event?.flags = flags
+            event?.post(tap: .cghidEventTap)
+        }
+    }
 
     private func openSystemApp(_ path: String) {
         NSWorkspace.shared.openApplication(at: URL(filePath: path), configuration: .init())
