@@ -56,6 +56,9 @@ import SwiftUI
         guard let screen else { return }
         if screen.safeAreaInsets.top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             island.cutout = Cutout(width: right.minX - left.maxX, height: screen.safeAreaInsets.top, isReal: true)
+        } else if UserDefaults.standard.bool(forKey: "pretendNotch") {
+            // For screenshots on Macs without one, at the size of a 14-inch MacBook Pro's.
+            island.cutout = Cutout(width: 185, height: 32, isReal: true)
         } else {
             island.cutout = .floating(menuBar: screen.frame.maxY - screen.visibleFrame.maxY)
         }

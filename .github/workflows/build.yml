@@ -32,6 +32,12 @@ jobs:
             /tmp/click 512 124; sleep 1; shot $look-after-pause
             pkill -x Cay; sleep 1
           done
+          for look in normal glass siri; do
+            open /tmp/Cay.app --args -pretendNotch YES -look $look; sleep 3; shot notch-$look-idle
+            /tmp/click 512 16; sleep 2; shot notch-$look-shortcuts; pkill -x Cay; sleep 1
+            open /tmp/Cay.app --args -pretendNotch YES -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot notch-$look-compact
+            /tmp/click 512 16; sleep 2; shot notch-$look-open; pkill -x Cay; sleep 1
+          done
           # Real clicks: close by clicking elsewhere, open the timer from its circle, then the shortcuts.
           open /tmp/Cay.app --args -look normal -preview 60 -timer 290; sleep 3
           /tmp/click 200 600; sleep 1; shot closed-by-click
