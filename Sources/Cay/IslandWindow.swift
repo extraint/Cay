@@ -60,7 +60,8 @@ import SwiftUI
             island.cutout = .floating(menuBar: screen.frame.maxY - screen.visibleFrame.maxY)
         }
         // Without a notch, stay out of full-screen games and films.
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle] + (island.cutout.isReal ? [.fullScreenAuxiliary] : [])
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        if island.cutout.isReal { panel.collectionBehavior.insert(.fullScreenAuxiliary) }
         hosting.setFrameSize(island.layout.largest)
         panel.setFrame(frame(for: island.layout.window(island.stage)), display: true)
         update()

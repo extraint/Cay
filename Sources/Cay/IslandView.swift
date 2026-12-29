@@ -106,9 +106,10 @@ struct SoundBars: View {
             let now = time.date.timeIntervalSinceReferenceDate
             HStack(spacing: height * 0.13) {
                 ForEach(0..<6, id: \.self) { index in
-                    let shape = [0.5, 0.8, 1, 0.75, 0.55, 0.4][index]
-                    let wave = isPlaying ? 0.55 + 0.45 * sin(now * (5 + Double(index) * 1.3) + Double(index) * 2.1) : 0.2
-                    Capsule().fill(color).frame(width: height * 0.15, height: max(height * 0.15, height * shape * wave))
+                    let shape: Double = [0.5, 0.8, 1, 0.75, 0.55, 0.4][index]
+                    let phase: Double = now * (5 + Double(index) * 1.3) + Double(index) * 2.1
+                    let level = CGFloat(shape * (isPlaying ? 0.55 + 0.45 * sin(phase) : 0.2))
+                    Capsule().fill(color).frame(width: height * 0.15, height: max(height * 0.15, height * level))
                 }
             }
             .frame(height: height)

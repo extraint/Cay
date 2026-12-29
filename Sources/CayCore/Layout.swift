@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 import Foundation
 
 /// The camera area at the top of the screen, or a stand-in for it on Macs without a notch.
