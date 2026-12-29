@@ -1,0 +1,45 @@
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: ./build.sh dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cay
+          path: build/Cay.dmg
+          if-no-files-found: error
+      - name: Open the app from the DMG and take screenshots
+        run: |
+          mkdir -p shots
+          hdiutil attach build/Cay.dmg -nobrowse -mountpoint /tmp/dmg
+          cp -R /tmp/dmg/Cay.app /tmp/Cay.app
+          hdiutil detach /tmp/dmg
+          swiftc -o /tmp/click Support/ci/click.swift
+          sips -s format png /tmp/Cay.app/Contents/Resources/Cay.icns --out shots/icon.png || true
+          shot() { screencapture -x "shots/$1.png" || true; pgrep -x Cay >/dev/null || { cat ~/Library/Logs/DiagnosticReports/Cay* 2>/dev/null | head -80; exit 1; }; }
+          open /tmp/Cay.app; sleep 5; shot settings; pkill -x Cay; sleep 1
+          for look in normal glass siri; do
+            open /tmp/Cay.app --args -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot $look-compact
+            /tmp/click 512 14; sleep 2; shot $look-open
+            pkill -x Cay; sleep 1
+          done
+          # Real clicks: close by clicking elsewhere, open the timer from its circle, then the shortcuts.
+          open /tmp/Cay.app --args -look normal -preview 60 -timer 290; sleep 3
+          /tmp/click 200 600; sleep 1; shot closed-by-click
+          /tmp/click 601 14; sleep 2; shot timer-open; pkill -x Cay; sleep 1
+          open /tmp/Cay.app --args -look normal; sleep 3; /tmp/click 512 14; sleep 2; shot shortcuts
+          /tmp/click 565 32; sleep 5; shot siri-opened; /tmp/click 200 600; sleep 1
+          /tmp/click 512 14; sleep 2; /tmp/click 460 32; sleep 4; shot spotlight-opened
+          ls -d /System/Applications/Siri.app /System/Library/CoreServices/Spotlight.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          if-no-files-found: ignore

@@ -1,0 +1,84 @@
+import Foundation
+
+/// The camera area at the top of the screen, or a stand-in for it on Macs without a notch.
+public struct Cutout: Equatable, Sendable {
+    public var width: CGFloat
+    public var height: CGFloat
+    public var isReal: Bool
+
+    public init(width: CGFloat, height: CGFloat, isReal: Bool) {
+        self.width = width
+        self.height = height
+        self.isReal = isReal
+    }
+
+    /// A floating pill that fits inside the menu bar.
+    public static func floating(menuBar: CGFloat) -> Cutout {
+        Cutout(width: 88, height: min(30, max(22, menuBar - 4)), isReal: false)
+    }
+
+    /// Space above the island. A real notch touches the edge of the screen.
+    public var gap: CGFloat { isReal ? 0 : 2 }
+}
+
+public enum Activity: Equatable, Sendable { case music, timer }
+
+public enum Stage: Hashable, Sendable {
+    case idle
+    /// One activity around the cutout, and maybe a second one in a circle beside it.
+    case compact(Activity, second: Activity?)
+    case expanded(Activity)
+    /// Search and Siri, shown when nothing else is going on.
+    case shortcuts
+}
+
+public struct Layout: Equatable, Sendable {
+    public let cutout: Cutout
+    public init(_ cutout: Cutout) { self.cutout = cutout }
+
+    public static let bubbleSpacing: CGFloat = 6
+
+    /// Content of a large island starts below a real notch, because nothing can be seen behind it.
+    public var topInset: CGFloat { cutout.isReal ? cutout.height : 0 }
+
+    public func wing(_ activity: Activity) -> CGFloat {
+        activity == .music ? cutout.height + 6 : 52
+    }
+
+    public func size(_ stage: Stage) -> CGSize {
+        switch stage {
+        case .idle:
+            return CGSize(width: cutout.width, height: cutout.height)
+        case .compact(let activity, _):
+            return CGSize(width: cutout.width + wing(activity) * 2, height: cutout.height)
+        case .expanded(.music):
+            return CGSize(width: max(312, cutout.width + 80), height: topInset + 156)
+        case .expanded(.timer):
+            return CGSize(width: max(312, cutout.width + 80), height: topInset + 78)
+        case .shortcuts:
+            return CGSize(width: max(224, cutout.width + 40), height: topInset + 60)
+        }
+    }
+
+    public func cornerRadius(_ stage: Stage) -> CGFloat {
+        switch stage {
+        case .idle, .compact: return cutout.isReal ? 10 : cutout.height / 2
+        case .expanded(.music): return 36
+        case .expanded(.timer), .shortcuts: return cutout.isReal ? 28 : size(stage).height / 2
+        }
+    }
+
+    /// The window around the island. It stays centred, so a circle on one side needs room on both.
+    public func window(_ stage: Stage) -> CGSize {
+        var size = size(stage)
+        if case .compact(_, .some) = stage { size.width += (Self.bubbleSpacing + cutout.height) * 2 }
+        size.height += cutout.gap
+        return size
+    }
+
+    /// Big enough for every stage.
+    public var largest: CGSize {
+        let all: [Stage] = [.compact(.music, second: .timer), .compact(.timer, second: .music), .expanded(.music)]
+        return all.map(window).reduce(.zero) { CGSize(width: max($0.width, $1.width), height: max($0.height, $1.height)) }
+    }
+}
