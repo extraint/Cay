@@ -39,8 +39,19 @@ jobs:
             open /tmp/Cay.app --args -pretendNotch YES -look $look; sleep 3; shot notch-$look-idle
             /tmp/click 512 16; sleep 2; shot notch-$look-shortcuts; pkill -x Cay; sleep 1
             open /tmp/Cay.app --args -pretendNotch YES -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot notch-$look-compact
-            /tmp/click 512 16; sleep 2; shot notch-$look-open; /tmp/click 512 156; sleep 1; shot notch-$look-after-pause; pkill -x Cay; sleep 1
+            /tmp/click 512 16; sleep 2; shot notch-$look-open; /tmp/click 512 165; sleep 1; shot notch-$look-after-pause; pkill -x Cay; sleep 1
           done
+          # Notifications: made-up ones, then real ones. Started from here, Cay may use the runner's Accessibility permission.
+          for look in normal glass siri; do
+            open /tmp/Cay.app --args -look $look -notice YES; sleep 2; shot notice-$look; pkill -x Cay; sleep 1
+            open /tmp/Cay.app --args -pretendNotch YES -look $look -notice YES; sleep 2; shot notch-notice-$look; pkill -x Cay; sleep 1
+          done
+          open /tmp/Cay.app --args -look normal; sleep 2; /tmp/click 512 14; sleep 2; /tmp/click 636 38; sleep 1; shot timers; pkill -x Cay; sleep 1
+          swiftc -o /tmp/probe Support/ci/probe.swift && /tmp/probe || true
+          /tmp/Cay.app/Contents/MacOS/Cay -look normal -showsNotices YES & sleep 3
+          osascript -e 'display notification "See you at the show?" with title "Ana" subtitle "Group chat"'; sleep 2; shot real-notice
+          osascript -e 'display notification "Bring your guitar" with title "Ben"'; sleep 1.5; shot real-notice-2
+          sleep 8; shot real-notice-gone; pkill -x Cay; sleep 1
           # A web player like Spotify's, in Safari.
           python3 Support/ci/player.py & sleep 2
           open /tmp/Cay.app --args -look normal; open -a Safari http://localhost:8123/; sleep 12; /tmp/click 512 450; sleep 5; shot web-compact
@@ -56,10 +67,10 @@ jobs:
           /tmp/click 200 600; sleep 1; shot closed-by-click
           /tmp/click 601 14; sleep 2; shot timer-open; pkill -x Cay; sleep 1
           open /tmp/Cay.app --args -look normal; sleep 3; /tmp/click 512 14; sleep 2; shot shortcuts
-          /tmp/click 565 32; sleep 5; shot siri-opened; /tmp/click 200 600; pkill -x Cay; sleep 1
+          /tmp/click 584 38; sleep 5; shot siri-opened; /tmp/click 200 600; pkill -x Cay; sleep 1
           # Started this way it may press keys, as it could after the permission question.
           /tmp/Cay.app/Contents/MacOS/Cay -look normal & sleep 3
-          /tmp/click 512 14; sleep 2; /tmp/click 460 32; sleep 4; shot spotlight-opened
+          /tmp/click 512 14; sleep 2; /tmp/click 532 38; sleep 4; shot spotlight-opened
           pkill -x Cay
       - uses: actions/upload-artifact@v4
         if: always()

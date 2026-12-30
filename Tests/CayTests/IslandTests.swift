@@ -63,6 +63,27 @@ final class FakePlayer: @unchecked Sendable {
         #expect(island.stage == .idle)
     }
 
+    @Test func noticesComeAndGo() async {
+        let notice = Notice(app: "Discord", title: "Ana", body: "hi")
+        island.show(notice)
+        #expect(island.stage == .idle)
+        island.showsNotices = true
+        island.noticeSeconds = 0.2
+        var opened = false
+        island.show(notice) { opened = true }
+        #expect(island.stage == .notice && island.noticeApps == ["Discord": true])
+        island.holdNotice(true)
+        island.show(notice) { opened = true }
+        #expect(island.moreNotices == 1)
+        #expect(await eventually { island.stage == .idle })
+        island.show(notice) { opened = true }
+        island.openNotice()
+        #expect(opened && island.stage == .idle)
+        island.setShows("Discord", false)
+        island.show(notice)
+        #expect(island.stage == .idle)
+    }
+
     @Test func previewLeavesThePlayersAlone() async throws {
         island.preview(seconds: 0.3)
         #expect(island.stage == .expanded(.music))

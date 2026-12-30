@@ -1,8 +1,9 @@
 # Cay
 
-A free Dynamic Island for any Mac with macOS 27, with or without a notch. It copies what Apple's island on the new MacBook Pro does, and no more.
+A free Dynamic Island for any Mac with macOS 27, with or without a notch. It does what Apple's island on the new MacBook Pro does, and shows your notifications too.
 
 - **Now Playing** from any app or website, such as Spotify, Apple Music and YouTube: artwork, progress, pause and skip
+- **Notifications** from Messages, Discord and any other app that shows pop-ups. Turn them on in Cay's settings. This needs the Accessibility permission, because Cay reads the pop-ups off the screen. Nothing is saved or sent anywhere
 - **Timers**, next to the music when both are running
 - **Search and Siri** when nothing is happening
 - **Three looks**: Normal (black), Liquid Glass and Siri

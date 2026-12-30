@@ -32,7 +32,7 @@ struct SettingsView: View {
                                 Button("Allow…") { reader.askForPermission() }.buttonStyle(.borderedProminent)
                             } label: {
                                 Label("Cay needs Accessibility access", systemImage: "hand.raised.fill").foregroundStyle(.orange)
-                                Text("It reads the pop-ups on your screen. Nothing is saved or sent anywhere.")
+                                Text("It reads the pop-ups on your screen. Nothing is saved or sent anywhere. After an update, remove Cay from the list with − and allow it again.")
                             }
                         }
                         ForEach(island.noticeApps.keys.sorted(), id: \.self) { app in

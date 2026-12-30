@@ -108,3 +108,28 @@ import Testing
         #expect(Player.Command.seek(.nan).adapterArguments == ["seek", "0"])
     }
 }
+
+@Suite struct BannerTests {
+    func banner(_ label: String, _ texts: [(String, String)], subrole: String = "AXNotificationCenterBanner") -> ScreenElement {
+        ScreenElement(role: "AXWindow", subrole: "AXSystemDialog", children: [ScreenElement(role: "AXGroup", subrole: subrole, label: label, path: [0, 0],
+            children: texts.map { ScreenElement(role: "AXStaticText", identifier: $0.0, value: $0.1) })])
+    }
+
+    @Test func readsNamedParts() {
+        let found = BannerParser.banners(in: banner("Discord, Ana, hey, you", [("title", "Ana"), ("subtitle", "#general"), ("body", "hey,\nyou")]))
+        #expect(found.count == 1 && found[0].app == "Discord" && found[0].title == "Ana · #general" && found[0].body == "hey, you" && found[0].path == [0, 0])
+    }
+
+    @Test func readsUnnamedParts() {
+        let found = BannerParser.banners(in: banner("Messages, Ana, hi", [("", "Ana"), ("", "hi")], subrole: "AXNotificationCenterAlert"))
+        #expect(found.first?.app == "Messages" && found.first?.title == "Ana" && found.first?.body == "hi")
+        #expect(BannerParser.banners(in: banner("", [])).isEmpty)
+        #expect(BannerParser.banners(in: banner("x", [("title", "x")], subrole: "AXButton")).isEmpty)
+    }
+
+    @Test func onlyNewOnesCount() {
+        let all = ["a", "b", "c", "d", "e"].map { BannerParser.banners(in: banner("App, \($0)", [("title", $0)]))[0] }
+        var watch = BannerWatch()
+        #expect([watch.new(in: [all[0]]), watch.new(in: [all[0], all[1]]), watch.new(in: all), watch.new(in: []), watch.new(in: [all[0]])].map(\.count) == [0, 1, 0, 0, 1])
+    }
+}
