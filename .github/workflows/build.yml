@@ -47,6 +47,13 @@ jobs:
             open /tmp/Cay.app --args -pretendNotch YES -look $look -notice YES; sleep 2; shot notch-notice-$look; pkill -x Cay; sleep 1
           done
           open /tmp/Cay.app --args -look normal; sleep 2; /tmp/click 512 14; sleep 2; /tmp/click 636 38; sleep 1; shot timers; pkill -x Cay; sleep 1
+          # The test Mac has Notification Center turned off.
+          ls /System/Library/LaunchAgents | grep -i notif || true; launchctl print-disabled gui/$(id -u) | grep -i -E 'notif|usernoted' || true
+          for plist in $(ls /System/Library/LaunchAgents/*otificationcenterui* /System/Library/LaunchAgents/com.apple.usernoted.plist 2>/dev/null); do
+            label=$(plutil -extract Label raw "$plist"); echo "Turning on $label"
+            launchctl enable "gui/$(id -u)/$label" || true; launchctl bootstrap "gui/$(id -u)" "$plist" || true; launchctl kickstart "gui/$(id -u)/$label" || true
+          done
+          sleep 4; ps axo pid,comm | grep -i -E 'notif|usernoted' | grep -v grep || true
           swiftc -o /tmp/probe Support/ci/probe.swift && /tmp/probe || true
           /tmp/Cay.app/Contents/MacOS/Cay -look normal -showsNotices YES & sleep 3
           osascript -e 'display notification "See you at the show?" with title "Ana" subtitle "Group chat"'; sleep 2; shot real-notice
