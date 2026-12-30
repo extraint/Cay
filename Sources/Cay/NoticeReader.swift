@@ -53,7 +53,7 @@ import Observation
                 guard let now = BannerParser.banners(in: Screen.read(pid)).first(where: { $0.key == banner.key }) else { return false }
                 return Screen.press(now.path, pid)
             }.value
-            if !pressed, let url = AppIcon.url(for: banner.app) { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+            if !pressed, let url = AppIcon.url(for: banner.app) { _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
         }
     }
 }
