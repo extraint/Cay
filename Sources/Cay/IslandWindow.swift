@@ -156,7 +156,10 @@ final class IslandHost: NSHostingView<AnyView> {
         }
         guard event.phase != [], !hasHidden, abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) else { return }
         swiped += event.scrollingDeltaX
-        if abs(swiped) > 50, let current = island?.current {
+        if abs(swiped) > 50, island?.stage == .notice {
+            hasHidden = true
+            island?.dismissNotice()
+        } else if abs(swiped) > 50, let current = island?.current {
             hasHidden = true
             island?.hide(current)
         }

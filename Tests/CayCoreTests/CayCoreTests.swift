@@ -6,7 +6,7 @@ import Testing
     let notch = IslandLayout(Cutout(width: 185, height: 32, isReal: true))
     let floating = IslandLayout(.floating(menuBar: 30))
     let stages: [Stage] = [.idle, .compact(.music, second: nil), .compact(.music, second: .timer), .compact(.timer, second: .music),
-                           .expanded(.music), .expanded(.timer), .shortcuts]
+                           .expanded(.music), .expanded(.timer), .shortcuts, .notice]
 
     @Test func everyStageFitsTheLargestWindow() {
         for layout in [notch, floating] {
@@ -21,7 +21,7 @@ import Testing
     @Test func idleHidesBehindARealNotch() {
         #expect(notch.size(.idle) == CGSize(width: 185, height: 32) && notch.cutout.gap == 0)
         // Content below a notch needs less space above it.
-        #expect(notch.size(.expanded(.music)).height == 32 + 162 && floating.size(.expanded(.music)).height == 172)
+        #expect(notch.size(.expanded(.music)).height == 32 + 172 && floating.size(.expanded(.music)).height == 182)
     }
 
     @Test func pillFitsOddMenuBars() {

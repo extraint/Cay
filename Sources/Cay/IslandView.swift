@@ -15,7 +15,7 @@ struct IslandView: View {
     var body: some View {
         let stage = island.stage, layout = island.layout, size = layout.size(stage)
         // Glass cut to the flared shape doesn't take clicks.
-        let flare = island.look == .normal ? layout.flare(stage) : 0, large = isLarge(stage)
+        let flare = island.look == .normal ? layout.flare(stage) : 0, large = stage.isLarge
         let shape = IslandShape(radius: layout.cornerRadius(stage), flare: flare, isAttached: layout.cutout.isReal)
         ZStack(alignment: .top) {
             content(stage)
@@ -26,11 +26,13 @@ struct IslandView: View {
         }
         .frame(width: size.width + flare * 2, height: size.height)
         .clipShape(shape)
-        .background { Glow(color: island.music.tint).opacity(stage == .expanded(.music) && island.look != .siri ? 1 : 0).clipShape(shape) }
+        .background { Backdrop(image: island.music.artwork).opacity(stage == .expanded(.music) ? [.normal: 0.75, .glass: 0.35][island.look] ?? 0 : 0).clipShape(shape) }
         .background { Surface(look: island.look, shape: shape, isMoving: isMoving && !reduceMotion, hasShadow: large) }
         .overlay { if large { shape.stroke(.white.opacity(0.14), lineWidth: 1).clipShape(shape).allowsHitTesting(false) } }
         .contentShape(shape)
-        .onTapGesture { if !island.isExpanded { island.expand() } }
+        .onTapGesture {
+            if stage == .notice { island.openNotice() } else if !island.isExpanded { island.expand() }
+        }
         .overlay(alignment: .trailing) {
             if case .compact(_, let second?) = stage {
                 Bubble(activity: second)
@@ -43,7 +45,10 @@ struct IslandView: View {
             }
         }
         .scaleEffect(isHovered && !large && !layout.cutout.isReal && !reduceMotion ? 1.05 : 1, anchor: .top)
-        .onHover { isHovered = $0 }
+        .onHover {
+            isHovered = $0
+            island.holdNotice($0)
+        }
         .padding(.top, layout.cutout.gap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.26), value: stage)
@@ -55,13 +60,6 @@ struct IslandView: View {
     }
 
     private var isMoving: Bool { island.isRinging || island.music.track?.isPlaying == true || island.stage == .shortcuts }
-
-    private func isLarge(_ stage: Stage) -> Bool {
-        switch stage {
-        case .idle, .compact: false
-        case .expanded, .shortcuts: true
-        }
-    }
 
     /// A second activity coming or going doesn't replace the first one's content.
     private func name(of stage: Stage) -> String {
@@ -76,6 +74,7 @@ struct IslandView: View {
         case .expanded(.music): ExpandedMusic(space: space)
         case .expanded(.timer): ExpandedTimer()
         case .shortcuts: Shortcuts()
+        case .notice: NoticeCard()
         }
     }
 }
@@ -113,12 +112,20 @@ private struct AppBadge: View {
     }
 }
 
-/// The cover's colour, shining softly from its corner.
-private struct Glow: View {
-    let color: Color
+/// The cover, blown up and blurred until only its colours are left.
+private struct Backdrop: View {
+    let image: NSImage?
 
     var body: some View {
-        RadialGradient(colors: [color.opacity(0.34), color.opacity(0.1), .clear], center: UnitPoint(x: 0.12, y: 0.25), startRadius: 0, endRadius: 260)
+        GeometryReader { space in
+            if let image {
+                Image(nsImage: image).resizable().scaledToFill()
+                    .frame(width: space.size.width, height: space.size.height)
+                    .scaleEffect(1.3).blur(radius: 34, opaque: true).saturation(1.35)
+                    .overlay { LinearGradient(colors: [.black.opacity(0.35), .black.opacity(0.62)], startPoint: .top, endPoint: .bottom) }
+            }
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -177,11 +184,12 @@ private struct ExpandedMusic: View {
         VStack(spacing: 12) {
             Button { island.openPlayer() } label: {
                 HStack(spacing: 14) {
-                    Cover(radius: 12).matchedGeometryEffect(id: "cover", in: space).frame(width: 56, height: 56)
+                    Cover(radius: 13).matchedGeometryEffect(id: "cover", in: space).frame(width: 62, height: 62)
+                        .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
                         .overlay(alignment: .bottomTrailing) { AppBadge(app: music.app).offset(x: 6, y: 5) }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(track?.title ?? "").font(.system(size: 16, weight: .semibold))
-                        Text(track?.artist ?? "").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
+                        Text(track?.artist ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.65))
                     }
                     .lineLimit(1)
                     .id(track?.title)
@@ -214,7 +222,7 @@ private struct ExpandedMusic: View {
                 }
                 HStack(spacing: 28) {
                     PlayerButton(symbol: "backward.fill", label: "Previous", size: 20) { music.send(.previous) }
-                    PlayerButton(symbol: track?.isPlaying == true ? "pause.fill" : "play.fill", label: track?.isPlaying == true ? "Pause" : "Play", size: 30) {
+                    PlayerButton(symbol: track?.isPlaying == true ? "pause.fill" : "play.fill", label: track?.isPlaying == true ? "Pause" : "Play", size: 20, isMain: true) {
                         music.send(.playPause)
                     }
                     PlayerButton(symbol: "forward.fill", label: "Next", size: 20) { music.send(.next) }
@@ -229,17 +237,19 @@ private struct ExpandedMusic: View {
 private struct PlayerButton: View {
     let symbol: String, label: String, size: CGFloat
     let action: () -> Void
+    let isMain: Bool
     @State private var isHovered = false
 
-    init(symbol: String, label: String, size: CGFloat, action: @escaping () -> Void) {
-        (self.symbol, self.label, self.size, self.action) = (symbol, label, size, action)
+    init(symbol: String, label: String, size: CGFloat, isMain: Bool = false, action: @escaping () -> Void) {
+        (self.symbol, self.label, self.size, self.isMain, self.action) = (symbol, label, size, isMain, action)
     }
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: size)).contentTransition(.symbolEffect(.replace))
-                .frame(width: 52, height: 40)
-                .background(.white.opacity(isHovered ? 0.12 : 0), in: .capsule).contentShape(.capsule)
+                .foregroundStyle(isMain ? .black : .white)
+                .frame(width: isMain ? 46 : 52, height: isMain ? 46 : 40)
+                .background(.white.opacity(isMain ? (isHovered ? 1 : 0.92) : isHovered ? 0.14 : 0), in: .capsule).contentShape(.capsule)
         }
         .onHover { isHovered = $0 }
         .animation(.easeOut(duration: 0.15), value: isHovered)
@@ -368,20 +378,122 @@ private struct Bubble: View {
 
 private struct Shortcuts: View {
     @Environment(Island.self) private var island
+    @State private var picksTimer = false
+
+    init() {}
 
     var body: some View {
         HStack(spacing: 8) {
-            shortcut("Search", "magnifyingglass") { island.openSpotlight() }
-            shortcut("Siri", "apple.intelligence") { island.openSiri() }
+            if picksTimer {
+                ForEach([1, 5, 10, 25], id: \.self) { minutes in
+                    Button {
+                        island.startTimer(Double(minutes) * 60)
+                        island.collapse()
+                    } label: {
+                        VStack(spacing: -1) {
+                            Text("\(minutes)").font(.system(size: 17, weight: .semibold, design: .rounded))
+                            Text("min").font(.system(size: 9, weight: .medium)).opacity(0.75)
+                        }
+                        .foregroundStyle(.orange).frame(width: 46, height: 46).background(.orange.opacity(0.22), in: .circle).contentShape(.circle)
+                    }
+                    .buttonStyle(PressStyle()).accessibilityLabel("\(minutes) minute timer")
+                }
+                Spacer(minLength: 0)
+                IconButton(symbol: "xmark", label: "Back", color: .white) { picksTimer = false }
+            } else {
+                TimelineView(.everyMinute) { time in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(time.date, format: .dateTime.hour().minute()).font(.system(size: 24, weight: .semibold, design: .rounded)).monospacedDigit()
+                        Text(time.date, format: .dateTime.weekday(.wide).day().month(.abbreviated)).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                    }
+                    .lineLimit(1).fixedSize()
+                }
+                .padding(.leading, 8)
+                Spacer(minLength: 0)
+                IconButton(symbol: "magnifyingglass", label: "Search", color: .white) { island.openSpotlight() }
+                IconButton(symbol: "apple.intelligence", label: "Siri", color: .white) { island.openSiri() }
+                IconButton(symbol: "timer", label: "Timer", color: .orange) { picksTimer = true }
+            }
         }
-        .padding(10)
+        .padding(.horizontal, 13).frame(maxHeight: .infinity)
+        .animation(.spring(duration: 0.3), value: picksTimer)
+    }
+}
+
+/// A round button that lights up under the pointer.
+private struct IconButton: View {
+    let symbol: String, label: String
+    let color: Color
+    let action: () -> Void
+    @State private var isHovered = false
+
+    init(symbol: String, label: String, color: Color, action: @escaping () -> Void) {
+        (self.symbol, self.label, self.color, self.action) = (symbol, label, color, action)
     }
 
-    private func shortcut(_ title: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+    var body: some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(.system(size: 13, weight: .medium))
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(.white.opacity(0.14), in: .capsule).contentShape(.capsule)
+            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(color)
+                .frame(width: 46, height: 46).background(color.opacity(isHovered ? 0.3 : 0.16), in: .circle).contentShape(.circle)
         }
-        .buttonStyle(PressStyle())
+        .buttonStyle(PressStyle()).onHover { isHovered = $0 }.help(label).accessibilityLabel(label)
+        .animation(.easeOut(duration: 0.15), value: isHovered)
+    }
+}
+
+// MARK: Notifications
+
+private struct NoticeCard: View {
+    @Environment(Island.self) private var island
+
+    var body: some View {
+        if let notice = island.notice {
+            HStack(spacing: 12) {
+                AppIcon(name: notice.app).frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(notice.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(island.moreNotices > 0 ? "+\(island.moreNotices) more" : notice.app)
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5)).lineLimit(1).fixedSize()
+                    }
+                    Text(notice.body).font(.system(size: 13)).foregroundStyle(.white.opacity(0.78)).lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.leading, 15).padding(.trailing, 20).frame(maxHeight: .infinity)
+            .id(notice.id).transition(.blurReplace).animation(.smooth(duration: 0.3), value: notice.id)
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+        }
+    }
+}
+
+/// Finds an app's icon by the name shown on its notifications.
+struct AppIcon: View {
+    let name: String
+
+    var body: some View {
+        if let image = Self.icon(for: name) {
+            Image(nsImage: image).resizable().scaledToFit()
+        } else {
+            Image(systemName: "bell.badge.fill").font(.system(size: 20)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.white.opacity(0.16), in: .rect(cornerRadius: 11, style: .continuous))
+        }
+    }
+
+    private static var found: [String: NSImage] = [:]
+
+    static func url(for name: String) -> URL? {
+        if let running = NSWorkspace.shared.runningApplications.first(where: { $0.localizedName == name && $0.bundleURL != nil }) { return running.bundleURL }
+        let folders = ["/Applications", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications", "/System/Library/CoreServices"]
+        return folders.map { URL(filePath: $0).appending(path: name + ".app") }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    static func icon(for name: String) -> NSImage? {
+        if let known = found[name] { return known }
+        guard let url = url(for: name) else { return nil }
+        let image = NSWorkspace.shared.icon(forFile: url.path)
+        found[name] = image
+        return image
     }
 }

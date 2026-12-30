@@ -33,6 +33,15 @@ public enum Stage: Hashable, Sendable {
     case expanded(Activity)
     /// Search and Siri, shown when nothing else is going on.
     case shortcuts
+    /// A notification that just came in.
+    case notice
+
+    public var isLarge: Bool {
+        switch self {
+        case .idle, .compact: false
+        case .expanded, .shortcuts, .notice: true
+        }
+    }
 }
 
 public struct IslandLayout: Equatable, Sendable {
@@ -49,7 +58,7 @@ public struct IslandLayout: Equatable, Sendable {
         switch stage {
         case .idle: return 0
         case .compact: return 6
-        case .expanded, .shortcuts: return 12
+        case .expanded, .shortcuts, .notice: return 12
         }
     }
 
@@ -67,11 +76,13 @@ public struct IslandLayout: Equatable, Sendable {
         case .compact(let activity, _):
             return CGSize(width: cutout.width + wing(activity) * 2, height: cutout.height)
         case .expanded(.music):
-            return CGSize(width: max(340, cutout.width + 100), height: topInset + (cutout.isReal ? 162 : 172))
+            return CGSize(width: max(340, cutout.width + 100), height: topInset + (cutout.isReal ? 172 : 182))
         case .expanded(.timer):
             return CGSize(width: max(320, cutout.width + 90), height: topInset + 78)
         case .shortcuts:
-            return CGSize(width: max(224, cutout.width + 40), height: topInset + 60)
+            return CGSize(width: max(330, cutout.width + 90), height: topInset + 72)
+        case .notice:
+            return CGSize(width: max(370, cutout.width + 110), height: topInset + 80)
         }
     }
 
@@ -79,6 +90,7 @@ public struct IslandLayout: Equatable, Sendable {
         switch stage {
         case .idle, .compact: return cutout.isReal ? 10 : cutout.height / 2
         case .expanded(.music): return 40
+        case .notice: return 32
         case .expanded(.timer), .shortcuts: return cutout.isReal ? 28 : size(stage).height / 2
         }
     }
@@ -89,9 +101,7 @@ public struct IslandLayout: Equatable, Sendable {
         size.width += flare(stage) * 2
         if case .compact(_, .some) = stage { size.width += (Self.bubbleSpacing + cutout.height) * 2 }
         size.height += cutout.gap
-        switch stage {
-        case .idle, .compact: break
-        case .expanded, .shortcuts:
+        if stage.isLarge {
             size.width += Self.shadow * 2
             size.height += Self.shadow
         }
@@ -100,7 +110,7 @@ public struct IslandLayout: Equatable, Sendable {
 
     /// Big enough for every stage.
     public var largest: CGSize {
-        let all: [Stage] = [.compact(.music, second: .timer), .compact(.timer, second: .music), .expanded(.music)]
+        let all: [Stage] = [.compact(.music, second: .timer), .compact(.timer, second: .music), .expanded(.music), .notice]
         return all.map(window).reduce(.zero) { CGSize(width: max($0.width, $1.width), height: max($0.height, $1.height)) }
     }
 }

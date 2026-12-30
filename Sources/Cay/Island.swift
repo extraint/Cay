@@ -25,6 +25,64 @@ enum Look: String, CaseIterable, Identifiable {
     var look: Look { didSet { defaults.set(look.rawValue, forKey: "look") } }
     var showsWhenIdle: Bool { didSet { defaults.set(showsWhenIdle, forKey: "showsWhenIdle") } }
 
+    // MARK: Notifications
+
+    /// The latest one. It stays here while it fades out.
+    private(set) var notice: Notice?
+    private(set) var isShowingNotice = false
+    /// More that came in while one was showing.
+    private(set) var moreNotices = 0
+    var showsNotices: Bool { didSet { defaults.set(showsNotices, forKey: "showsNotices") } }
+    /// Apps that have sent something, and whether Cay shows them.
+    private(set) var noticeApps: [String: Bool] { didSet { defaults.set(noticeApps, forKey: "noticeApps") } }
+    @ObservationIgnored private var noticeTimeout: Task<Void, Never>?
+    @ObservationIgnored private var openNoticeAction: () -> Void = {}
+
+    func show(_ new: Notice, open: @escaping () -> Void = {}) {
+        guard showsNotices else { return }
+        if noticeApps[new.app] == nil { noticeApps[new.app] = true }
+        guard noticeApps[new.app] == true else { return }
+        moreNotices = isShowingNotice ? moreNotices + 1 : 0
+        notice = new
+        openNoticeAction = open
+        isShowingNotice = true
+        holdNotice(false)
+    }
+
+    /// Stays while the pointer is on it.
+    func holdNotice(_ isHeld: Bool) {
+        noticeTimeout?.cancel()
+        guard isShowingNotice, !isHeld else { return }
+        noticeTimeout = Task {
+            try? await Task.sleep(for: .seconds(noticeSeconds))
+            if !Task.isCancelled { dismissNotice() }
+        }
+    }
+
+    @ObservationIgnored var noticeSeconds = 5.5
+
+    func dismissNotice() {
+        noticeTimeout?.cancel()
+        isShowingNotice = false
+    }
+
+    func openNotice() {
+        dismissNotice()
+        openNoticeAction()
+    }
+
+    /// Shows a made-up message, even with notifications off.
+    func previewNotice() {
+        collapse()
+        moreNotices = 0
+        notice = Notice(app: "Messages", title: "Ana", body: "Are you coming tonight? We saved you a seat right next to the stage 🎶")
+        openNoticeAction = {}
+        isShowingNotice = true
+        holdNotice(false)
+    }
+
+    func setShows(_ app: String, _ isOn: Bool) { noticeApps[app] = isOn }
+
     /// The timer's length, while it runs or rings.
     private(set) var timerLength: TimeInterval = 0
 
@@ -36,6 +94,8 @@ enum Look: String, CaseIterable, Identifiable {
         self.defaults = defaults
         self.music = music ?? MusicCenter()
         look = defaults.string(forKey: "look").flatMap(Look.init) ?? .normal
+        showsNotices = defaults.bool(forKey: "showsNotices")
+        noticeApps = defaults.dictionary(forKey: "noticeApps") as? [String: Bool] ?? [:]
         showsWhenIdle = defaults.object(forKey: "showsWhenIdle") as? Bool ?? true
     }
 
@@ -51,6 +111,8 @@ enum Look: String, CaseIterable, Identifiable {
     var stage: Stage {
         let active = activities
         if isRinging { return .expanded(.timer) }
+        // An island that is being used isn't interrupted.
+        if isShowingNotice, !isExpanded { return .notice }
         guard let first = active.first else { return isExpanded ? .shortcuts : .idle }
         return isExpanded ? .expanded(focus.flatMap { active.contains($0) ? $0 : nil } ?? first) : .compact(first, second: active.dropFirst().first)
     }
@@ -78,7 +140,7 @@ enum Look: String, CaseIterable, Identifiable {
     var current: Activity? {
         switch stage {
         case .compact(let activity, _), .expanded(let activity): activity
-        case .idle, .shortcuts: nil
+        case .idle, .shortcuts, .notice: nil
         }
     }
 
