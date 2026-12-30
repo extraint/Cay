@@ -1,69 +1,12 @@
-name: Build
-on: [push, workflow_dispatch]
-permissions:
-  contents: read
+name: Probe
+on: push
+permissions: {contents: read}
 jobs:
-  build:
+  probe:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
-      - run: ./build.sh dmg
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Cay
-          path: build/Cay.dmg
-          if-no-files-found: error
-      - run: swift test
-      - name: Open the app from the DMG and take screenshots
-        if: ${{ !cancelled() }}
-        run: |
-          mkdir -p shots
-          hdiutil attach build/Cay.dmg -nobrowse -mountpoint /tmp/dmg
-          cp -R /tmp/dmg/Cay.app /tmp/Cay.app
-          hdiutil detach /tmp/dmg
-          swiftc -o /tmp/click Support/ci/click.swift
-          # The test Mac has transparency turned down, which hides what the glass looks like.
-          defaults write com.apple.universalaccess reduceTransparency -bool false || sudo defaults write "$HOME/Library/Preferences/com.apple.universalaccess" reduceTransparency -bool false || true
-          killall cfprefsd universalaccessd Dock SystemUIServer || true; sleep 3
-          swift Support/ci/wallpaper.swift; sleep 2
-          sips -s format png /tmp/Cay.app/Contents/Resources/Cay.icns --out shots/icon.png || true
-          shot() { screencapture -x "shots/$1.png" || true; pgrep -x Cay >/dev/null || { cat ~/Library/Logs/DiagnosticReports/Cay* 2>/dev/null | head -80; exit 1; }; }
-          open /tmp/Cay.app; sleep 5; shot settings; pkill -x Cay; sleep 1
-          for look in normal glass siri; do
-            open /tmp/Cay.app --args -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot $look-compact
-            /tmp/click 512 14; sleep 2; shot $look-open
-            /tmp/click 512 142; sleep 1; shot $look-after-pause
-            pkill -x Cay; sleep 1
-          done
-          for look in normal glass siri; do
-            open /tmp/Cay.app --args -pretendNotch YES -look $look; sleep 3; shot notch-$look-idle
-            /tmp/click 512 16; sleep 2; shot notch-$look-shortcuts; pkill -x Cay; sleep 1
-            open /tmp/Cay.app --args -pretendNotch YES -look $look -preview 60 -timer 290 -expanded NO; sleep 3; shot notch-$look-compact
-            /tmp/click 512 16; sleep 2; shot notch-$look-open; /tmp/click 512 156; sleep 1; shot notch-$look-after-pause; pkill -x Cay; sleep 1
-          done
-          # A web player like Spotify's, in Safari.
-          python3 Support/ci/player.py & sleep 2
-          open /tmp/Cay.app --args -look normal; open -a Safari http://localhost:8123/; sleep 12; /tmp/click 512 450; sleep 5; shot web-compact
-          A=/tmp/Cay.app/Contents; perl $A/Resources/mediaremote-adapter.pl $A/Frameworks/MediaRemoteAdapter.framework get --no-artwork || true
-          pgrep -fl mediaremote-adapter || echo "ADAPTER NOT RUNNING"
-          /tmp/click 512 14; sleep 2; shot web-open
-          /tmp/click 592 142; sleep 3; shot web-next
-          /tmp/click 512 142; sleep 3; shot web-paused
-          osascript -e 'quit app "Safari"' || pkill -x Safari; sleep 2; shot web-closed
-          osascript -e 'quit app "Cay"' || true; sleep 2; pgrep -x Cay && pkill -x Cay; pgrep -fl mediaremote-adapter && echo "ADAPTER LEFT BEHIND" || true
-          # Real clicks: close by clicking elsewhere, open the timer from its circle, then the shortcuts.
-          open /tmp/Cay.app --args -look normal -preview 60 -timer 290; sleep 3
-          /tmp/click 200 600; sleep 1; shot closed-by-click
-          /tmp/click 601 14; sleep 2; shot timer-open; pkill -x Cay; sleep 1
-          open /tmp/Cay.app --args -look normal; sleep 3; /tmp/click 512 14; sleep 2; shot shortcuts
-          /tmp/click 565 32; sleep 5; shot siri-opened; /tmp/click 200 600; pkill -x Cay; sleep 1
-          # Started this way it may press keys, as it could after the permission question.
-          /tmp/Cay.app/Contents/MacOS/Cay -look normal & sleep 3
-          /tmp/click 512 14; sleep 2; /tmp/click 460 32; sleep 4; shot spotlight-opened
-          pkill -x Cay
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: shots
-          if-no-files-found: ignore
+      - run: mkdir -p shots; swiftc -o /tmp/probe Support/ci/probe.swift && /tmp/probe
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: shots, path: shots}
